@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能文本替换工具</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#64748b',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-in-out',
+                        'slide-up': 'slideUp 0.4s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .glass-effect {
+                @apply bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border border-gray-200 dark:border-gray-700 shadow-lg;
+            }
+            .btn {
+                @apply px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2;
+            }
+            .btn-primary {
+                @apply bg-primary text-white hover:bg-primary/90 active:bg-primary/80;
+            }
+            .btn-outline {
+                @apply border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700;
+            }
+            .input-field {
+                @apply w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all;
+            }
+            .textarea-field {
+                @apply w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all resize-none;
+            }
+            .card {
+                @apply glass-effect rounded-xl p-6 animate-fade-in;
+            }
+            .badge {
+                @apply px-2 py-1 text-xs font-medium rounded-full;
+            }
+            .highlight {
+                @apply bg-yellow-100 dark:bg-yellow-900/30 px-1 py-0.5 rounded;
+            }
+            .rule-input-group {
+                @apply flex gap-2 w-full;
+            }
+            .rule-input-main {
+                @apply flex-1 min-w-0;
+            }
+            .rule-toggle-container {
+                @apply flex items-center whitespace-nowrap;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 min-h-screen text-gray-900 dark:text-gray-100 transition-colors duration-300">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- 顶部导航 -->
+        <header class="mb-8 animate-fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
+                        <i class="fa fa-exchange text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">智能文本替换工具</h1>
+                        <p class="text-gray-600 dark:text-gray-400 text-sm">快速、高效地批量替换文本内容</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="theme-toggle" class="btn btn-outline">
+                        <i class="fa fa-moon-o dark:hidden"></i>
+                        <i class="fa fa-sun-o hidden dark:block"></i>
+                        <span class="hidden sm:inline">切换主题</span>
+                    </button>
+                    <button id="help-btn" class="btn btn-outline">
+                        <i class="fa fa-question-circle"></i>
+                        <span class="hidden sm:inline">使用帮助</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要内容区 -->
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- 左侧：输入区 -->
+            <div class="card">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold flex items-center gap-2">
+                        <i class="fa fa-file-text-o text-primary"></i>
+                        原始文本
+                    </h2>
+                    <div class="flex gap-2">
+                        <button id="clear-input" class="btn btn-outline py-1 px-2 text-sm">
+                            <i class="fa fa-trash-o"></i>
+                            <span class="hidden sm:inline">清空</span>
+                        </button>
+                        <button id="paste-input" class="btn btn-outline py-1 px-2 text-sm">
+                            <i class="fa fa-paste"></i>
+                            <span class="hidden sm:inline">粘贴</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative">
+                    <textarea id="input-text" class="textarea-field h-64" placeholder="请输入或粘贴需要处理的文本..."></textarea>
+                    <div id="input-stats" class="absolute bottom-2 right-2 text-xs text-gray-500 dark:text-gray-400">
+                        字数: 0 | 行数: 0 | 选中: 0
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：结果区 -->
+            <div class="card">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold flex items-center gap-2">
+                        <i class="fa fa-check-circle text-success"></i>
+                        替换结果
+                    </h2>
+                    <div class="flex gap-2">
+                        <button id="copy-result" class="btn btn-primary py-1 px-2 text-sm">
+                            <i class="fa fa-copy"></i>
+                            <span class="hidden sm:inline">复制</span>
+                        </button>
+                        <button id="download-result" class="btn btn-outline py-1 px-2 text-sm">
+                            <i class="fa fa-download"></i>
+                            <span class="hidden sm:inline">下载</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative">
+                    <div id="result-text" class="textarea-field h-64 overflow-auto" placeholder="替换结果将显示在这里..."></div>
+                    <div id="result-stats" class="absolute bottom-2 right-2 text-xs text-gray-500 dark:text-gray-400">
+                        替换次数: 0 | 替换规则: 0
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 替换规则设置区 -->
+        <section class="card mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fa fa-sliders text-primary"></i>
+                    替换规则设置
+                </h2>
+                <div class="flex gap-2">
+                    <button id="add-rule" class="btn btn-primary py-1 px-3 text-sm">
+                        <i class="fa fa-plus"></i>
+                        添加规则
+                    </button>
+                    <button id="reset-rules" class="btn btn-outline py-1 px-3 text-sm">
+                        <i class="fa fa-refresh"></i>
+                        重置
+                    </button>
+                    <!-- 保存规则集按钮 -->
+                    <button id="save-rule-set" class="btn btn-outline py-1 px-3 text-sm">
+                        <i class="fa fa-save"></i>
+                        <span class="hidden sm:inline">保存规则集</span>
+                    </button>
+                    <!-- 加载规则集按钮 -->
+                    <label for="load-rule-set-file" class="btn btn-outline py-1 px-3 text-sm cursor-pointer">
+                        <i class="fa fa-folder-open"></i>
+                        <span class="hidden sm:inline">加载规则集</span>
+                    </label>
+                    <input type="file" id="load-rule-set-file" accept=".json" class="hidden">
+                </div>
+            </div>
+
+            <!-- 规则列表 -->
+            <div id="rules-container" class="space-y-4 mb-6">
+                <!-- 示例规则 -->
+                <div class="rule-item bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 shadow-sm animate-slide-up">
+                    <div class="flex justify-between items-center mb-3">
+                        <div class="flex items-center gap-2">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" class="rule-toggle sr-only peer" data-rule-id="1" checked>
+                                <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                                <span class="ml-2 text-xs text-gray-700 dark:text-gray-300">启用</span>
+                            </label>
+                            <span class="badge bg-success/20 text-success">规则 1</span>
+                            <span id="rule-status-1" class="text-xs text-gray-500 dark:text-gray-400">未匹配</span>
+                        </div>
+                        <button class="delete-rule text-gray-400 hover:text-danger transition-colors">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">查找</label>
+                            <div class="rule-input-group">
+                                <input type="text" class="find-input input-field rule-input-main" placeholder="输入要查找的内容，多个关键词用逗号分隔">
+                                <div class="rule-toggle-container">
+                                    <label class="inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" class="regex-toggle sr-only peer" data-rule-id="1">
+                                        <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                                        <span class="ml-2 text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap">正则</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">替换为</label>
+                            <div class="rule-input-group">
+                                <input type="text" class="replace-input input-field rule-input-main" placeholder="输入替换后的内容，多个值用逗号分隔">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 高级选项 -->
+            <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+                <h3 class="text-md font-medium mb-3 flex items-center gap-2">
+                    <i class="fa fa-cog text-gray-500"></i>
+                    高级选项
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="case-sensitive" class="sr-only peer">
+                            <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                            <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">区分大小写</span>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="global-match" class="sr-only peer" checked>
+                            <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                            <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">全局匹配</span>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="highlight-results" class="sr-only peer" checked>
+                            <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                            <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">高亮替换</span>
+                        </label>
+                    </div>
+                    <!-- 新增：仅替换选中内容选项 -->
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="replace-selected-only" class="sr-only peer">
+                            <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                            <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">仅替换选中内容</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 历史记录区 -->
+        <section class="card">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fa fa-history text-primary"></i>
+                    替换历史
+                </h2>
+                <div class="flex gap-2">
+                    <button id="save-preset" class="btn btn-outline py-1 px-3 text-sm">
+                        <i class="fa fa-save"></i>
+                        <span class="hidden sm:inline">保存预设</span>
+                    </button>
+                    <button id="clear-history" class="btn btn-outline py-1 px-3 text-sm">
+                        <i class="fa fa-trash-o"></i>
+                        <span class="hidden sm:inline">清空历史</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 最近替换 -->
+                <div>
+                    <h3 class="text-md font-medium mb-3">最近替换</h3>
+                    <div id="recent-history" class="space-y-2 max-h-40 overflow-y-auto">
+                        <div class="text-center text-gray-500 dark:text-gray-400 text-sm py-4">
+                            暂无替换历史
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 规则预设 -->
+                <div>
+                    <h3 class="text-md font-medium mb-3">规则预设</h3>
+                    <div id="preset-list" class="space-y-2 max-h-40 overflow-y-auto">
+                        <div class="text-center text-gray-500 dark:text-gray-400 text-sm py-4">
+                            暂无保存的预设
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 帮助模态框 -->
+        <div id="help-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto animate-fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">使用帮助</h2>
+                    <button id="close-help" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2">基本操作</h3>
+                        <ol class="list-decimal pl-5 space-y-1 text-gray-700 dark:text-gray-300">
+                            <li>在左侧文本框中输入或粘贴需要处理的文本</li>
+                            <li>在替换规则区域设置查找和替换内容</li>
+                            <li>点击"添加规则"可以设置多个替换规则</li>
+                            <li>右侧文本框会实时显示替换结果</li>
+                            <li>点击"复制"按钮可以将结果复制到剪贴板</li>
+                        </ol>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2">仅替换选中内容</h3>
+                        <p class="text-gray-700 dark:text-gray-300">
+                            勾选"仅替换选中内容"选项后，系统只会对原始文本中您选中的部分应用替换规则，未选中的部分将保持不变。
+                            若未选中任何内容，将显示提示信息。
+                        </p>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2">规则集管理</h3>
+                        <ol class="list-decimal pl-5 space-y-1 text-gray-700 dark:text-gray-300">
+                            <li>点击"保存规则集"：弹出输入框，输入规则集名称后，自动下载JSON格式配置文件到本地</li>
+                            <li>点击"加载规则集"：选择本地的规则集JSON文件，自动解析并加载所有规则</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 保存规则集模态框 -->
+        <div id="save-rule-set-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full animate-fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">保存规则集</h2>
+                    <button id="close-save-rule-set" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">规则集名称</label>
+                        <input type="text" id="rule-set-name" class="input-field" placeholder="例如：日常文本清理规则" value="文本替换规则集">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">规则集描述（可选）</label>
+                        <input type="text" id="rule-set-desc" class="input-field" placeholder="描述该规则集的用途">
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                        <i class="fa fa-info-circle"></i> 规则集将以JSON格式保存到本地下载文件夹
+                    </div>
+                    <div class="flex justify-end gap-3 pt-4">
+                        <button id="cancel-save-rule-set" class="btn btn-outline">取消</button>
+                        <button id="confirm-save-rule-set" class="btn btn-primary">确认保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通知提示 -->
+        <div id="notification" class="fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50">
+            <i id="notification-icon" class="fa fa-check-circle text-xl"></i>
+            <span id="notification-message">操作成功</span>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM元素引用
+            const inputText = document.getElementById('input-text');
+            const resultText = document.getElementById('result-text');
+            const inputStats = document.getElementById('input-stats');
+            const resultStats = document.getElementById('result-stats');
+            const rulesContainer = document.getElementById('rules-container');
+            const addRuleBtn = document.getElementById('add-rule');
+            const resetRulesBtn = document.getElementById('reset-rules');
+            const clearInputBtn = document.getElementById('clear-input');
+            const pasteInputBtn = document.getElementById('paste-input');
+            const copyResultBtn = document.getElementById('copy-result');
+            const downloadResultBtn = document.getElementById('download-result');
+            const caseSensitiveToggle = document.getElementById('case-sensitive');
+            const globalMatchToggle = document.getElementById('global-match');
+            const highlightResultsToggle = document.getElementById('highlight-results');
+            const replaceSelectedOnlyToggle = document.getElementById('replace-selected-only'); // 新增选项
+            const themeToggle = document.getElementById('theme-toggle');
+            const helpBtn = document.getElementById('help-btn');
+            const helpModal = document.getElementById('help-modal');
+            const closeHelpBtn = document.getElementById('close-help');
+            const savePresetBtn = document.getElementById('save-preset');
+            const recentHistoryContainer = document.getElementById('recent-history');
+            const presetListContainer = document.getElementById('preset-list');
+            const clearHistoryBtn = document.getElementById('clear-history');
+            const notification = document.getElementById('notification');
+            const notificationIcon = document.getElementById('notification-icon');
+            const notificationMessage = document.getElementById('notification-message');
+            
+            // 规则集相关元素
+            const saveRuleSetBtn = document.getElementById('save-rule-set');
+            const saveRuleSetModal = document.getElementById('save-rule-set-modal');
+            const closeSaveRuleSetBtn = document.getElementById('close-save-rule-set');
+            const cancelSaveRuleSetBtn = document.getElementById('cancel-save-rule-set');
+            const confirmSaveRuleSetBtn = document.getElementById('confirm-save-rule-set');
+            const ruleSetNameInput = document.getElementById('rule-set-name');
+            const ruleSetDescInput = document.getElementById('rule-set-desc');
+            const loadRuleSetFile = document.getElementById('load-rule-set-file');
+
+            // 应用状态管理
+            const appState = {
+                rules: [],
+                recentHistory: [],
+                presets: [],
+                totalReplacements: 0,
+                isDarkMode: localStorage.getItem('darkMode') === 'true',
+                highlightColor: '#fde047', // 黄色高亮
+                selectedText: '',
+                selectionStart: 0,
+                selectionEnd: 0
+            };
+
+            // 初始化应用
+            function initApp() {
+                loadData();       // 加载保存的数据
+                applyTheme();     // 应用主题设置
+                initRules();      // 初始化规则
+                addEventListeners(); // 添加事件监听器
+                updateUI();       // 更新UI
+            }
+
+            // 加载本地存储的数据
+            function loadData() {
+                const savedHistory = localStorage.getItem('textReplacerHistory');
+                if (savedHistory) {
+                    appState.recentHistory = JSON.parse(savedHistory);
+                }
+                
+                const savedPresets = localStorage.getItem('textReplacerPresets');
+                if (savedPresets) {
+                    appState.presets = JSON.parse(savedPresets);
+                }
+            }
+
+            // 保存数据到本地存储
+            function saveData() {
+                localStorage.setItem('textReplacerHistory', JSON.stringify(appState.recentHistory));
+                localStorage.setItem('textReplacerPresets', JSON.stringify(appState.presets));
+                localStorage.setItem('darkMode', appState.isDarkMode);
+            }
+
+            // 应用主题设置
+            function applyTheme() {
+                if (appState.isDarkMode) {
+                    document.documentElement.classList.add('dark');
+                    appState.highlightColor = 'rgba(253, 224, 71, 0.3)'; // 暗色模式高亮
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    appState.highlightColor = '#fde047'; // 亮色模式高亮
+                }
+            }
+
+            // 初始化规则
+            function initRules() {
+                const exampleRule = rulesContainer.querySelector('.rule-item');
+                if (exampleRule) {
+                    const findInput = exampleRule.querySelector('.find-input');
+                    const replaceInput = exampleRule.querySelector('.replace-input');
+                    const regexToggle = exampleRule.querySelector('.regex-toggle');
+                    const ruleToggle = exampleRule.querySelector('.rule-toggle');
+                    
+                    appState.rules.push({
+                        find: findInput.value,
+                        replace: replaceInput.value,
+                        isRegex: regexToggle.checked,
+                        enabled: ruleToggle.checked,
+                        matchCount: 0
+                    });
+                }
+            }
+
+            // 添加所有事件监听器
+            function addEventListeners() {
+                // 文本输入事件
+                inputText.addEventListener('input', debounce(handleTextInput, 100));
+                // 选中文本变化事件
+                inputText.addEventListener('mouseup', updateSelectionInfo);
+                inputText.addEventListener('keyup', updateSelectionInfo);
+                
+                // 按钮事件
+                addRuleBtn.addEventListener('click', addNewRule);
+                resetRulesBtn.addEventListener('click', resetRules);
+                clearInputBtn.addEventListener('click', clearInput);
+                pasteInputBtn.addEventListener('click', pasteFromClipboard);
+                copyResultBtn.addEventListener('click', copyToClipboard);
+                downloadResultBtn.addEventListener('click', downloadResult);
+                themeToggle.addEventListener('click', toggleTheme);
+                helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+                closeHelpBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
+                clearHistoryBtn.addEventListener('click', clearHistory);
+                
+                // 高级选项切换事件
+                caseSensitiveToggle.addEventListener('change', handleTextInput);
+                globalMatchToggle.addEventListener('change', handleTextInput);
+                highlightResultsToggle.addEventListener('change', handleTextInput);
+                replaceSelectedOnlyToggle.addEventListener('change', handleTextInput); // 新增事件
+                
+                // 规则集相关事件
+                saveRuleSetBtn.addEventListener('click', () => saveRuleSetModal.classList.remove('hidden'));
+                closeSaveRuleSetBtn.addEventListener('click', () => saveRuleSetModal.classList.add('hidden'));
+                cancelSaveRuleSetBtn.addEventListener('click', () => saveRuleSetModal.classList.add('hidden'));
+                confirmSaveRuleSetBtn.addEventListener('click', saveRuleSetToFile);
+                loadRuleSetFile.addEventListener('change', loadRuleSetFromFile);
+                
+                // 模态框背景点击关闭
+                helpModal.addEventListener('click', (e) => {
+                    if (e.target === helpModal) helpModal.classList.add('hidden');
+                });
+                
+                saveRuleSetModal.addEventListener('click', (e) => {
+                    if (e.target === saveRuleSetModal) saveRuleSetModal.classList.add('hidden');
+                });
+                
+                // 初始化规则项事件
+                initRuleEvents();
+                
+                // 更新历史记录和预设列表UI
+                updateHistoryUI();
+                updatePresetListUI();
+                
+                // 初始化选中信息
+                updateSelectionInfo();
+            }
+
+            // 更新选中文本信息
+            function updateSelectionInfo() {
+                const start = inputText.selectionStart;
+                const end = inputText.selectionEnd;
+                
+                appState.selectionStart = start;
+                appState.selectionEnd = end;
+                appState.selectedText = inputText.value.substring(start, end);
+                
+                // 更新输入统计中的选中字数
+                updateInputStats(inputText.value);
+                
+                // 如果启用了"仅替换选中内容"且选中文本变化，重新处理替换
+                if (replaceSelectedOnlyToggle.checked) {
+                    handleTextInput();
+                }
+            }
+
+            // 初始化规则项事件
+            function initRuleEvents() {
+                const ruleItems = rulesContainer.querySelectorAll('.rule-item');
+                
+                ruleItems.forEach((item, index) => {
+                    const findInput = item.querySelector('.find-input');
+                    const replaceInput = item.querySelector('.replace-input');
+                    const regexToggle = item.querySelector('.regex-toggle');
+                    const ruleToggle = item.querySelector('.rule-toggle');
+                    const deleteBtn = item.querySelector('.delete-rule');
+                    const statusText = item.querySelector(`#rule-status-${index + 1}`);
+                    
+                    // 查找输入事件
+                    findInput.addEventListener('input', function() {
+                        appState.rules[index].find = this.value;
+                        handleTextInput();
+                    });
+                    
+                    // 替换输入事件
+                    replaceInput.addEventListener('input', function() {
+                        appState.rules[index].replace = this.value;
+                        handleTextInput();
+                    });
+                    
+                    // 正则切换事件
+                    regexToggle.addEventListener('change', function() {
+                        appState.rules[index].isRegex = this.checked;
+                        handleTextInput();
+                    });
+                    
+                    // 启用/停用切换事件
+                    ruleToggle.addEventListener('change', function() {
+                        appState.rules[index].enabled = this.checked;
+                        item.classList.toggle('opacity-50', !this.checked);
+                        handleTextInput();
+                    });
+                    
+                    // 删除规则按钮
+                    deleteBtn.addEventListener('click', () => deleteRule(index));
+                    
+                    // 更新规则状态显示
+                    if (statusText) {
+                        statusText.textContent = appState.rules[index].matchCount > 0 
+                            ? `匹配: ${appState.rules[index].matchCount}` 
+                            : '未匹配';
+                    }
+                });
+            }
+
+            // 处理文本输入和替换
+            function handleTextInput() {
+                const text = inputText.value;
+                
+                // 更新输入统计
+                updateInputStats(text);
+                
+                // 应用替换规则
+                applyReplacements(text);
+            }
+
+            // 更新输入统计信息
+            function updateInputStats(text) {
+                const charCount = text.length;
+                const lineCount = text.split('\n').length;
+                const selectedCount = appState.selectedText.length;
+                inputStats.textContent = `字数: ${charCount} | 行数: ${lineCount} | 选中: ${selectedCount}`;
+            }
+
+            // 应用替换规则
+            function applyReplacements(originalText) {
+                let result = originalText;
+                let totalReplacements = 0;
+                let textToProcess = originalText;
+                let isPartialReplacement = false;
+                
+                // 重置每个规则的匹配计数
+                appState.rules.forEach(rule => rule.matchCount = 0);
+                
+                // 检查是否启用了"仅替换选中内容"
+                if (replaceSelectedOnlyToggle.checked) {
+                    if (appState.selectedText.length === 0) {
+                        // 没有选中内容，显示提示
+                        resultText.innerHTML = '<div class="text-gray-500 dark:text-gray-400 text-center h-full flex items-center justify-center">请在原始文本中选择需要替换的内容</div>';
+                        resultStats.textContent = '替换次数: 0 | 替换规则: 0';
+                        return;
+                    }
+                    
+                    // 仅处理选中的部分
+                    textToProcess = appState.selectedText;
+                    isPartialReplacement = true;
+                }
+                
+                // 应用每个启用的规则
+                appState.rules.forEach((rule, index) => {
+                    // 跳过未启用或没有查找内容的规则
+                    if (!rule.enabled || !rule.find) return;
+                    
+                    try {
+                        // 创建正则表达式标志
+                        const flags = [];
+                        if (!caseSensitiveToggle.checked) flags.push('i');
+                        if (globalMatchToggle.checked) flags.push('g');
+                        
+                        if (rule.isRegex) {
+                            // 正则模式处理
+                            const regex = new RegExp(rule.find, flags.join(''));
+                            const matches = textToProcess.match(regex);
+                            const matchCount = matches ? matches.length : 0;
+                            
+                            appState.rules[index].matchCount = matchCount;
+                            totalReplacements += matchCount;
+                            
+                            // 应用替换（带高亮或不带）
+                            textToProcess = highlightResultsToggle.checked 
+                                ? textToProcess.replace(regex, match => 
+                                    `<span class="highlight" style="background-color: ${appState.highlightColor}">${rule.replace}</span>`)
+                                : textToProcess.replace(regex, rule.replace);
+                        } else {
+                            // 普通文本模式，支持多关键词替换
+                            const findKeywords = rule.find.split(',').map(k => k.trim()).filter(k => k);
+                            const replaceKeywords = rule.replace.split(',').map(k => k.trim());
+                            
+                            if (findKeywords.length === 0) return;
+                            
+                            // 确保替换关键词数量与查找关键词一致
+                            while (replaceKeywords.length < findKeywords.length) {
+                                replaceKeywords.push(replaceKeywords.length > 0 ? replaceKeywords[replaceKeywords.length - 1] : '');
+                            }
+                            
+                            // 创建替换映射
+                            const replaceMap = new Map();
+                            findKeywords.forEach((keyword, i) => {
+                                replaceMap.set(keyword, replaceKeywords[i]);
+                            });
+                            
+                            // 创建匹配正则
+                            const escapedKeywords = findKeywords.map(escapeRegExp);
+                            const regex = new RegExp(`(${escapedKeywords.join('|')})`, flags.join(''));
+                            const matches = textToProcess.match(regex);
+                            const matchCount = matches ? matches.length : 0;
+                            
+                            appState.rules[index].matchCount = matchCount;
+                            totalReplacements += matchCount;
+                            
+                            // 应用替换（带高亮或不带）
+                            textToProcess = highlightResultsToggle.checked
+                                ? textToProcess.replace(regex, match => 
+                                    `<span class="highlight" style="background-color: ${appState.highlightColor}">${replaceMap.get(match)}</span>`)
+                                : textToProcess.replace(regex, match => replaceMap.get(match));
+                        }
+                    } catch (error) {
+                        console.error('正则表达式错误:', error);
+                        showNotification('正则表达式无效', 'error');
+                    }
+                });
+                
+                // 如果是部分替换，将处理后的文本放回到原来的位置
+                if (isPartialReplacement) {
+                    const start = appState.selectionStart;
+                    const end = appState.selectionEnd;
+                    // 对于HTML结果，需要处理原始文本的非选中部分
+                    const before = originalText.substring(0, start);
+                    const after = originalText.substring(end);
+                    
+                    // 非高亮模式下，需要确保结果是纯文本
+                    if (!highlightResultsToggle.checked) {
+                        // 创建临时元素解析HTML实体
+                        const tempDiv = document.createElement('div');
+                        tempDiv.innerHTML = textToProcess;
+                        textToProcess = tempDiv.textContent;
+                        
+                        result = before + textToProcess + after;
+                        resultText.textContent = result;
+                    } else {
+                        // 高亮模式下使用HTML
+                        resultText.innerHTML = `${escapeHTML(before)}${textToProcess}${escapeHTML(after)}`;
+                    }
+                } else {
+                    // 全文替换
+                    if (!highlightResultsToggle.checked) {
+                        // 纯文本模式
+                        result = textToProcess;
+                        resultText.textContent = result;
+                    } else {
+                        // 高亮模式
+                        resultText.innerHTML = textToProcess;
+                    }
+                }
+                
+                // 处理空结果的情况
+                if (!result) {
+                    resultText.innerHTML = '<div class="text-gray-500 dark:text-gray-400 text-center h-full flex items-center justify-center">替换结果将显示在这里...</div>';
+                }
+                
+                // 更新统计信息
+                appState.totalReplacements = totalReplacements;
+                resultStats.textContent = `替换次数: ${totalReplacements} | 替换规则: ${appState.rules.length}`;
+                
+                // 更新规则状态显示
+                updateRuleStatus();
+                
+                // 添加到历史记录
+                if (totalReplacements > 0 && originalText) {
+                    // 对于历史记录，始终使用纯文本
+                    const plainTextResult = resultText.textContent;
+                    addToHistory(originalText, plainTextResult);
+                }
+            }
+
+            // 更新规则状态显示
+            function updateRuleStatus() {
+                appState.rules.forEach((rule, index) => {
+                    const statusText = document.querySelector(`#rule-status-${index + 1}`);
+                    if (statusText) {
+                        statusText.textContent = rule.matchCount > 0 
+                            ? `匹配: ${rule.matchCount}` 
+                            : '未匹配';
+                    }
+                });
+            }
+
+            // 添加新规则
+            function addNewRule() {
+                const ruleId = appState.rules.length + 1;
+                
+                // 创建新规则HTML - 优化布局结构
+                const newRuleHTML = `
+                    <div class="rule-item bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 shadow-sm animate-slide-up">
+                        <div class="flex justify-between items-center mb-3">
+                            <div class="flex items-center gap-2">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" class="rule-toggle sr-only peer" data-rule-id="${ruleId}" checked>
+                                    <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                                    <span class="ml-2 text-xs text-gray-700 dark:text-gray-300">启用</span>
+                                </label>
+                                <span class="badge bg-success/20 text-success">规则 ${ruleId}</span>
+                                <span id="rule-status-${ruleId}" class="text-xs text-gray-500 dark:text-gray-400">未匹配</span>
+                            </div>
+                            <button class="delete-rule text-gray-400 hover:text-danger transition-colors">
+                                <i class="fa fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">查找</label>
+                                <div class="rule-input-group">
+                                    <input type="text" class="find-input input-field rule-input-main" placeholder="输入要查找的内容，多个关键词用逗号分隔">
+                                    <div class="rule-toggle-container">
+                                        <label class="inline-flex items-center cursor-pointer">
+                                            <input type="checkbox" class="regex-toggle sr-only peer" data-rule-id="${ruleId}">
+                                            <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                                            <span class="ml-2 text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap">正则</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">替换为</label>
+                                <div class="rule-input-group">
+                                    <input type="text" class="replace-input input-field rule-input-main" placeholder="输入替换后的内容，多个值用逗号分隔">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // 添加到容器
+                rulesContainer.insertAdjacentHTML('beforeend', newRuleHTML);
+                
+                // 添加到规则数组
+                appState.rules.push({
+                    find: '',
+                    replace: '',
+                    isRegex: false,
+                    enabled: true,
+                    matchCount: 0
+                });
+                
+                // 重新初始化规则事件
+                initRuleEvents();
+                
+                // 聚焦到新规则的查找输入框
+                rulesContainer.lastElementChild.querySelector('.find-input').focus();
+                
+                // 更新UI
+                updateUI();
+            }
+
+            // 删除规则
+            function deleteRule(index) {
+                // 从数组中删除
+                appState.rules.splice(index, 1);
+                
+                // 从DOM中删除
+                const ruleItems = rulesContainer.querySelectorAll('.rule-item');
+                if (ruleItems[index]) {
+                    ruleItems[index].remove();
+                }
+                
+                // 更新规则编号
+                updateRuleNumbers();
+                
+                // 重新初始化规则事件
+                initRuleEvents();
+                
+                // 重新应用替换
+                handleTextInput();
+            }
+
+            // 更新规则编号
+            function updateRuleNumbers() {
+                const ruleItems = rulesContainer.querySelectorAll('.rule-item');
+                
+                ruleItems.forEach((item, index) => {
+                    const ruleNumber = index + 1;
+                    const numberBadge = item.querySelector('.badge');
+                    const statusText = item.querySelector('.text-xs.text-gray-500');
+                    
+                    if (numberBadge) {
+                        numberBadge.textContent = `规则 ${ruleNumber}`;
+                    }
+                    
+                    if (statusText) {
+                        statusText.id = `rule-status-${ruleNumber}`;
+                    }
+                });
+            }
+
+            // 重置规则
+            function resetRules() {
+                // 保留第一个规则，清空其他规则
+                if (appState.rules.length > 1) {
+                    appState.rules = [appState.rules[0]];
+                }
+                
+                // 清空第一个规则的内容
+                appState.rules[0] = {
+                    find: '',
+                    replace: '',
+                    isRegex: false,
+                    enabled: true,
+                    matchCount: 0
+                };
+                
+                // 清空DOM中的规则，只保留第一个
+                const ruleItems = rulesContainer.querySelectorAll('.rule-item');
+                ruleItems.forEach((item, index) => {
+                    if (index > 0) {
+                        item.remove();
+                    } else {
+                        // 清空第一个规则的输入
+                        item.querySelector('.find-input').value = '';
+                        item.querySelector('.replace-input').value = '';
+                        item.querySelector('.regex-toggle').checked = false;
+                        item.querySelector('.rule-toggle').checked = true;
+                        item.classList.remove('opacity-50');
+                        item.querySelector('.text-xs.text-gray-500').textContent = '未匹配';
+                    }
+                });
+                
+                // 更新规则编号
+                updateRuleNumbers();
+                
+                // 重新应用替换
+                handleTextInput();
+                
+                showNotification('规则已重置');
+            }
+
+            // 清空输入
+            function clearInput() {
+                inputText.value = '';
+                handleTextInput();
+                showNotification('输入已清空');
+            }
+
+            // 从剪贴板粘贴
+            async function pasteFromClipboard() {
+                try {
+                    const text = await navigator.clipboard.readText();
+                    inputText.value = text;
+                    handleTextInput();
+                    showNotification('已从剪贴板粘贴');
+                } catch (error) {
+                    console.error('粘贴失败:', error);
+                    showNotification('粘贴失败，请手动粘贴', 'error');
+                }
+            }
+
+            // 复制到剪贴板
+            async function copyToClipboard() {
+                try {
+                    const text = resultText.textContent;
+                    
+                    if (!text) {
+                        showNotification('没有可复制的内容', 'warning');
+                        return;
+                    }
+                    
+                    await navigator.clipboard.writeText(text);
+                    showNotification('已复制到剪贴板');
+                } catch (error) {
+                    console.error('复制失败:', error);
+                    showNotification('复制失败', 'error');
+                }
+            }
+
+            // 下载结果
+            function downloadResult() {
+                const text = resultText.textContent;
+                
+                if (!text) {
+                    showNotification('没有可下载的内容', 'warning');
+                    return;
+                }
+                
+                // 创建并下载文件
+                const blob = new Blob([text], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '替换结果.txt';
+                document.body.appendChild(a);
+                a.click();
+                
+                // 清理
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 0);
+                
+                showNotification('下载已开始');
+            }
+
+            // 切换主题
+            function toggleTheme() {
+                appState.isDarkMode = !appState.isDarkMode;
+                applyTheme();
+                saveData();
+                handleTextInput(); // 重新应用替换以更新高亮颜色
+                showNotification(appState.isDarkMode ? '已切换到暗色模式' : '已切换到亮色模式');
+            }
+
+            // 添加到历史记录
+            function addToHistory(original, result) {
+                const historyItem = {
+                    id: Date.now().toString(),
+                    original: original.substring(0, 100) + (original.length > 100 ? '...' : ''),
+                    result: result.substring(0, 100) + (result.length > 100 ? '...' : ''),
+                    fullOriginal: original,
+                    fullResult: result,
+                    timestamp: new Date().toISOString(),
+                    rules: JSON.parse(JSON.stringify(appState.rules))
+                };
+                
+                // 添加到历史记录并限制数量
+                appState.recentHistory.unshift(historyItem);
+                if (appState.recentHistory.length > 10) {
+                    appState.recentHistory.pop();
+                }
+                
+                saveData();
+                updateHistoryUI();
+            }
+
+            // 清空历史记录
+            function clearHistory() {
+                if (confirm('确定要清空所有历史记录吗？')) {
+                    appState.recentHistory = [];
+                    saveData();
+                    updateHistoryUI();
+                    showNotification('历史记录已清空');
+                }
+            }
+
+            // 更新历史记录UI
+            function updateHistoryUI() {
+                if (appState.recentHistory.length === 0) {
+                    recentHistoryContainer.innerHTML = `
+                        <div class="text-center text-gray-500 dark:text-gray-400 text-sm py-4">
+                            暂无替换历史
+                        </div>
+                    `;
+                    return;
+                }
+                
+                recentHistoryContainer.innerHTML = '';
+                
+                appState.recentHistory.forEach(history => {
+                    const date = new Date(history.timestamp);
+                    const formattedDate = `${date.getFullYear()}-${padZero(date.getMonth() + 1)}-${padZero(date.getDate())} ${padZero(date.getHours())}:${padZero(date.getMinutes())}`;
+                    
+                    const historyHTML = `
+                        <div class="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700 shadow-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs text-gray-500 dark:text-gray-400">${formattedDate}</span>
+                                <span class="badge bg-success/20 text-success">${history.rules.length} 条规则</span>
+                            </div>
+                            <div class="text-sm line-clamp-1 text-gray-700 dark:text-gray-300">
+                                ${escapeHTML(history.original)}
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                → ${escapeHTML(history.result)}
+                            </div>
+                        </div>
+                    `;
+                    
+                    const historyElement = document.createElement('div');
+                    historyElement.innerHTML = historyHTML;
+                    historyElement.addEventListener('click', () => loadHistory(history.id));
+                    
+                    recentHistoryContainer.appendChild(historyElement);
+                });
+            }
+
+            // 加载历史记录
+            function loadHistory(historyId) {
+                const historyItem = appState.recentHistory.find(h => h.id === historyId);
+                if (!historyItem) return;
+                
+                // 设置输入文本
+                inputText.value = historyItem.fullOriginal;
+                
+                // 加载历史规则
+                loadRulesFromData(historyItem.rules);
+                
+                showNotification('已加载历史记录');
+            }
+
+            // 更新预设列表UI
+            function updatePresetListUI() {
+                if (appState.presets.length === 0) {
+                    presetListContainer.innerHTML = `
+                        <div class="text-center text-gray-500 dark:text-gray-400 text-sm py-4">
+                            暂无保存的预设
+                        </div>
+                    `;
+                    return;
+                }
+                
+                presetListContainer.innerHTML = '';
+                
+                appState.presets.forEach(preset => {
+                    const date = new Date(preset.createdAt);
+                    const formattedDate = `${date.getFullYear()}-${padZero(date.getMonth() + 1)}-${padZero(date.getDate())}`;
+                    
+                    const presetHTML = `
+                        <div class="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700 shadow-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors relative">
+                            <button class="delete-preset absolute top-2 right-2 text-gray-400 hover:text-danger transition-colors">
+                                <i class="fa fa-trash-o"></i>
+                            </button>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="font-medium text-gray-900 dark:text-white">${escapeHTML(preset.name)}</span>
+                                <span class="badge bg-warning/20 text-warning">${preset.rules.length} 条规则</span>
+                            </div>
+                            ${preset.description ? `
+                                <div class="text-xs text-gray-600 dark:text-gray-400 mb-2">
+                                    ${escapeHTML(preset.description)}
+                                </div>
+                            ` : ''}
+                            <div class="text-xs text-gray-500 dark:text-gray-500">
+                                创建于 ${formattedDate}
+                            </div>
+                        </div>
+                    `;
+                    
+                    const presetElement = document.createElement('div');
+                    presetElement.innerHTML = presetHTML;
+                    presetElement.addEventListener('click', () => loadRulesFromData(preset.rules));
+                    
+                    // 添加删除预设事件
+                    presetElement.querySelector('.delete-preset').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        deletePreset(preset.id);
+                    });
+                    
+                    presetListContainer.appendChild(presetElement);
+                });
+            }
+
+            // 从数据加载规则 - 优化布局
+            function loadRulesFromData(rulesData) {
+                // 清空现有规则
+                appState.rules = [];
+                rulesContainer.innerHTML = '';
+                
+                // 添加规则数据中的规则
+                rulesData.forEach((rule, index) => {
+                    const ruleId = index + 1;
+                    
+                    // 创建规则HTML - 使用优化的布局类
+                    const ruleHTML = `
+                        <div class="rule-item bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 shadow-sm animate-slide-up ${!rule.enabled ? 'opacity-50' : ''}">
+                            <div class="flex justify-between items-center mb-3">
+                                <div class="flex items-center gap-2">
+                                    <label class="inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" class="rule-toggle sr-only peer" data-rule-id="${ruleId}" ${rule.enabled ? 'checked' : ''}>
+                                        <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                                        <span class="ml-2 text-xs text-gray-700 dark:text-gray-300">启用</span>
+                                    </label>
+                                    <span class="badge bg-success/20 text-success">规则 ${ruleId}</span>
+                                    <span id="rule-status-${ruleId}" class="text-xs text-gray-500 dark:text-gray-400">未匹配</span>
+                                </div>
+                                <button class="delete-rule text-gray-400 hover:text-danger transition-colors">
+                                    <i class="fa fa-times"></i>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">查找</label>
+                                    <div class="rule-input-group">
+                                        <input type="text" class="find-input input-field rule-input-main" value="${escapeHTML(rule.find || '')}">
+                                        <div class="rule-toggle-container">
+                                            <label class="inline-flex items-center cursor-pointer">
+                                                <input type="checkbox" class="regex-toggle sr-only peer" data-rule-id="${ruleId}" ${rule.isRegex ? 'checked' : ''}>
+                                                <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                                                <span class="ml-2 text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap">正则</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">替换为</label>
+                                    <div class="rule-input-group">
+                                        <input type="text" class="replace-input input-field rule-input-main" value="${escapeHTML(rule.replace || '')}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // 添加到容器
+                    rulesContainer.insertAdjacentHTML('beforeend', ruleHTML);
+                    
+                    // 添加到规则数组
+                    appState.rules.push({
+                        find: rule.find || '',
+                        replace: rule.replace || '',
+                        isRegex: rule.isRegex || false,
+                        enabled: rule.enabled !== undefined ? rule.enabled : true,
+                        matchCount: 0
+                    });
+                });
+                
+                // 重新初始化规则事件
+                initRuleEvents();
+                
+                // 重新应用替换
+                handleTextInput();
+            }
+
+            // 删除预设
+            function deletePreset(presetId) {
+                if (confirm('确定要删除这个预设吗？')) {
+                    appState.presets = appState.presets.filter(p => p.id !== presetId);
+                    saveData();
+                    updatePresetListUI();
+                    showNotification('预设已删除');
+                }
+            }
+
+            // 保存规则集到文件
+            function saveRuleSetToFile() {
+                const name = ruleSetNameInput.value.trim() || '文本替换规则集';
+                const description = ruleSetDescInput.value.trim();
+                
+                // 创建规则集数据
+                const ruleSet = {
+                    name,
+                    description,
+                    createdAt: new Date().toISOString(),
+                    rules: appState.rules.map(rule => ({
+                        find: rule.find,
+                        replace: rule.replace,
+                        isRegex: rule.isRegex,
+                        enabled: rule.enabled
+                    }))
+                };
+                
+                // 转换为JSON并下载
+                const jsonStr = JSON.stringify(ruleSet, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${name.replace(/\s+/g, '_')}_${new Date().getTime()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                
+                // 清理
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 0);
+                
+                // 关闭模态框并显示通知
+                saveRuleSetModal.classList.add('hidden');
+                showNotification('规则集已保存');
+            }
+
+            // 从文件加载规则集
+            function loadRuleSetFromFile(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                
+                // 验证文件类型
+                if (!file.name.endsWith('.json')) {
+                    showNotification('请选择JSON格式的文件', 'error');
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const ruleSet = JSON.parse(e.target.result);
+                        
+                        // 验证规则集结构
+                        if (!ruleSet.rules || !Array.isArray(ruleSet.rules)) {
+                            throw new Error('无效的规则集格式');
+                        }
+                        
+                        // 加载规则
+                        loadRulesFromData(ruleSet.rules);
+                        
+                        // 显示通知
+                        showNotification(`已加载规则集: ${ruleSet.name || '未知名称'}`);
+                    } catch (error) {
+                        console.error('加载规则集失败:', error);
+                        showNotification('加载规则集失败: ' + error.message, 'error');
+                    }
+                };
+                
+                reader.readAsText(file);
+                
+                // 重置文件输入
+                loadRuleSetFile.value = '';
+            }
+
+            // 显示通知
+            function showNotification(message, type = 'success') {
+                notificationMessage.textContent = message;
+                
+                // 设置通知样式
+                if (type === 'success') {
+                    notification.className = 'fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50 bg-success/90 text-white';
+                    notificationIcon.className = 'fa fa-check-circle text-xl';
+                } else if (type === 'error') {
+                    notification.className = 'fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50 bg-danger/90 text-white';
+                    notificationIcon.className = 'fa fa-times-circle text-xl';
+                } else if (type === 'warning') {
+                    notification.className = 'fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50 bg-warning/90 text-white';
+                    notificationIcon.className = 'fa fa-exclamation-triangle text-xl';
+                }
+                
+                // 显示通知
+                setTimeout(() => {
+                    notification.classList.remove('translate-y-20', 'opacity-0');
+                }, 10);
+                
+                // 3秒后隐藏
+                setTimeout(() => {
+                    notification.classList.add('translate-y-20', 'opacity-0');
+                }, 3000);
+            }
+
+            // 更新UI
+            function updateUI() {
+                resultStats.textContent = `替换次数: ${appState.totalReplacements} | 替换规则: ${appState.rules.length}`;
+            }
+
+            // 工具函数：防抖
+            function debounce(func, wait) {
+                let timeout;
+                return function() {
+                    const context = this;
+                    const args = arguments;
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => func.apply(context, args), wait);
+                };
+            }
+
+            // 工具函数：转义HTML
+            function escapeHTML(str) {
+                if (!str) return '';
+                return str
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            // 工具函数：正则转义
+            function escapeRegExp(str) {
+                return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            }
+
+            // 工具函数：补零
+            function padZero(num) {
+                return num < 10 ? '0' + num : num;
+            }
+
+            // 启动应用
+            initApp();
+        });
+    </script>
+</body>
+</html>
